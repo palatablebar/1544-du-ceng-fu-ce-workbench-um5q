@@ -129,6 +129,12 @@ function showDetail() {
         }});
         card.append(plan);
     }
+    if (panel.investigation_rows?.length) {
+        const tickets = node('details',undefined,'rejected');
+        tickets.append(node('summary',`${panel.investigation_title} · ${panel.investigation_rows.length} 条`));
+        showTables(tickets,panel.investigation_rows);
+        card.append(tickets);
+    }
     showTables(card,panel.records);
     if (panel.errors.length > 0) {
         const rejected = node('details',undefined,'rejected');

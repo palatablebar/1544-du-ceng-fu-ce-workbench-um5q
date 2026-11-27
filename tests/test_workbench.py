@@ -12,6 +12,17 @@ def test_preset_workbench_has_real_business_rows():
     assert output['model'] == 'CART 槽位厚差回归'
 
 
+def test_overview_exposes_investigation_scope_sign_state_and_basis():
+    output = app.test_client().get(ROUTE+'/overview').get_json()
+    tickets = output['investigations']
+    assert tickets
+    for ticket in tickets:
+        assert set(ticket) >= {'工单号', '开工范围', '签认状态', '测厚依据'}
+        assert ticket['开工范围'] and '·' in ticket['签认状态'] and ticket['测厚依据']
+    assert output['sections'][4]['investigation_title'] == '厚差低估排查单'
+    assert output['sections'][4]['investigation_rows'] == tickets
+
+
 def test_scenario_reallocates_business_capacity():
     test_client = app.test_client()
     tight = test_client.post(ROUTE+'/run',json={'capacity':1}).get_json()

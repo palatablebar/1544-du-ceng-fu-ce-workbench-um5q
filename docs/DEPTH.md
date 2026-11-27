@@ -12,7 +12,7 @@ AI/ML · 传统ML · 中型
 | M2 | 槽液批窗 | 截止日和成熟标签 | `src/platebath/bath_lots/service.py` | `tests/test_bath_lots.py` |
 | M3 | 浸镀因素 | 原始数据到特征 | `src/platebath/deposit_factors/service.py` | `tests/test_deposit_factors.py` |
 | M4 | 厚差树 | 训练及可重复推断 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py` |
-| M5 | 测厚核验 | 回放误差及可信区间 | `src/platebath/gauge_bands/service.py` | `tests/test_gauge_bands.py` |
+| M5 | 测厚核验 | 回放误差、可信区间及厚差低估排查 | `src/platebath/gauge_bands/service.py` · `src/platebath/gauge_bands/investigation.py` | `tests/test_gauge_bands.py` · `tests/test_investigation.py` |
 | M6 | 槽液变化 | 差异定位和外推审查 | `src/platebath/solution_mix/service.py` | `tests/test_solution_mix.py` |
 | M7 | 台面复测 | 硬规则与额度分配 | `src/platebath/retest_bench/service.py` | `tests/test_retest_bench.py` |
 | M8 | 镀层签认 | 单据及额度证据 | `src/platebath/coating_disposition/service.py` | `tests/test_coating_disposition.py` |
@@ -30,3 +30,8 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/platebath/gauge_bands/service.py` | `tests/test_gauge_bands.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/platebath/thickness_tree/service.py` | `tests/test_thickness_tree.py::test_mismatched_model_input_version_fails` |
+| TRAP-55 | 回放实绩越过上界才算低估 | 须成熟实绩且实绩 > 上界，未越界或未成熟不计 | `src/platebath/gauge_bands/investigation.py` | `tests/test_investigation.py::test_underestimate_requires_actual_above_upper` |
+| TRAP-56 | 单区低估但同日别区缺证 | 已确认区先查待补证，不签单区以免漏查共因 | `src/platebath/gauge_bands/investigation.py` | `tests/test_investigation.py::test_missing_evidence_blocks_single_zone_signoff` |
+| TRAP-57 | 同区重启工单重复派工 | 工单号由工日与作业区恒定，重跑沿用原单 | `src/platebath/gauge_bands/investigation.py` | `tests/test_investigation.py::test_rerun_does_not_duplicate_work_order` |
+| TRAP-58 | 单区升级为同日联查 | 联查并入已开工单区工单，带上原工单号 | `src/platebath/gauge_bands/investigation.py` | `tests/test_investigation.py::test_escalation_absorbs_open_single_zone_work_order` |
+| TRAP-59 | 当班实绩或回放实绩回灌训练 | 排查只读回放，当班不参与且不回写训练校准 | `src/platebath/gauge_bands/investigation.py` | `tests/test_investigation.py::test_replay_actual_does_not_change_training_or_calibration` |

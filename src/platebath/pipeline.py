@@ -7,6 +7,7 @@ from .bath_lots import service as cohort_service
 from .deposit_factors import service as feature_service
 from .thickness_tree import service as model_service
 from .gauge_bands import service as calibration_service
+from .gauge_bands import investigation as investigation_service
 from .solution_mix import service as monitor_service
 from .retest_bench import service as dispatch_service
 from .coating_disposition import service as audit_service
@@ -108,6 +109,16 @@ class ShiftDossier:
         detection = monitor_service.scan_current(baseline,prepared.live,self.feature_stamp.fingerprint)
         return holdout, assignment, detection
 
+    def replay_scope(self, calibration):
+        # 排查范围取回放窗内、截止前到站的全部单据：既含已入窗的实绩，
+        # 也含晚到但已成熟、尚未进入回放分区的样本。当班单据不在其中。
+        records = tuple(record for record in self.accepted.entries
+                        if record.day in self.calendar.replay)
+        vectors = feature_service.transform_all(records,self.feature_stamp)
+        predictions = model_service.predict(self.forecaster,vectors,self.feature_stamp.fingerprint)
+        return investigation_service.build_readings(
+            records,calibration_service.validate_predictions(predictions,calibration))
+
     def seal(self, plan, mode):
         return audit_service.close_batch(self.raw_forms,self.accepted,self.history,plan,self.feature_stamp.fingerprint,self.forecaster.name,mode)
 
@@ -139,6 +150,9 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     operating_rows = dispatch_service.operating_ledger(row_list)
     overtime = calibration_service.boundary_diagnostics(evaluated, 2.3)
     sector = calibration_service.sector_replay(evaluated, 2.3)
+    investigations = investigation_service.plan_investigations(
+        dossier.replay_scope(fitted_calibration), as_of)
+    investigation_rows = investigation_service.investigation_evidence(investigations)
     operating_shift = monitor_service.shop_floor_shift(features.train, features.live)
     field_evidence = audit_service.sign_field_evidence(row_list, allocation)
     features_glance = feature_service.feature_evidence(state) + feature_service.measure_review(features)
@@ -154,6 +168,8 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
         stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
     ]
+    details[4]['investigation_rows'] = investigation_rows
+    details[4]['investigation_title'] = '厚差低估排查单'
     details[6]['operating_rows'] = operating_rows
     details[6]['operating_title'] = '挂件测厚安排'
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
@@ -169,7 +185,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         row['joint_experiments'] = feature_service.render_joint_experiments(current,state,estimate)
     details[7]['records'].extend(audit_service.site_checklist(row_list))
     details[7]['records'].extend(audit_service.intervention_summary(row_list))
-    overview_report = {'capacity' : capacity, 'mode': mode, 'as_of': as_of, 'sample_hash': closed.batch_hash,
+    overview_report = {'capacity': capacity, 'mode': mode, 'as_of': as_of, 'sample_hash': closed.batch_hash,
               'policy_hash': closed.policy_hash, 'feature_stamp': state.fingerprint,
               'model': kernel.name, 'run_id': closed.stamp, 'object_name': DISPLAY['object_name'],
               'unit': DISPLAY['unit'], 'sections': details, 'flow_counts': list(states.items()),
@@ -178,7 +194,8 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
  'ph_tenth': ('实测酸碱度', '0.1pH'),
  'area_dm': ('挂件总面积', 'dm²'),
  'filter_days': ('溶液滤芯使用', '天'),
- 'bath_c': ('槽液温度', '℃')}, 'metrics': overview, 'performance': replay_metrics(performance), 'rows': row_list, 'series': points}
+ 'bath_c': ('槽液温度', '℃')}, 'metrics': overview, 'performance': replay_metrics(performance), 'rows': row_list, 'series': points,
+              'investigations': investigation_rows}
     return overview_report
 
 
